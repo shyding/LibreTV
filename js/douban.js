@@ -894,7 +894,7 @@ async function fetchAdultItems(apiKey, typeId, page) {
     if (hit && Date.now() - hit.t < 300000) return hit.v;
     const url = `${api.api}?ac=videolist&pg=${page}` + (typeof typeId === 'string' && typeId.startsWith('wd:') ? `&wd=${encodeURIComponent(typeId.slice(3))}` : (typeId ? `&t=${typeId}` : ''));
     // 单源4秒超时不重试: 慢源直接丢弃, 不拖死整类 (原10秒x两层重试最慢40秒)
-    const data = await fetchDoubanData(url, 4000, true);
+    const data = await fetchDoubanData(url, 15000, false);
     const list = (data && data.list) || [];
     if (!list.length) throw new Error('empty');
     const v = list.map(x => ({title: x.vod_name, cover: x.vod_pic, rate: x.vod_remarks || '', url: '#', vod_id: x.vod_id, source_code: apiKey}));
