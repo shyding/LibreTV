@@ -533,14 +533,14 @@ function renderDoubanCards(data, container) {
             const originalCoverUrl = item.cover;
             
             // 2. 也准备代理URL作为备选
-            const proxiedCoverUrl2 = 'https://images.weserv.nl/?url=' + encodeURIComponent(originalCoverUrl.replace(/^https?:\/\//,''));
+            const proxiedCoverUrl = 'https://images.weserv.nl/?url=' + encodeURIComponent(originalCoverUrl.replace(/^https?:\/\//,''));
             const _h = localStorage.getItem('proxyAuthHash') || localStorage.getItem('passwordHash') || '';
             const proxiedCoverUrl = PROXY_URL + encodeURIComponent(originalCoverUrl) + (_h ? `?auth=${encodeURIComponent(_h)}&t=${Date.now()}` : '');
             
             // 为不同设备优化卡片布局
             card.innerHTML = `
                 <div class="relative w-full aspect-[2/3] overflow-hidden cursor-pointer" onclick="fillAndSearchWithDouban('${safeTitle}')">
-                    <img src="${proxiedCoverUrl2}" alt="${safeTitle}" 
+                    <img src="${proxiedCoverUrl}" alt="${safeTitle}" 
                         class="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
                         onerror="this.onerror=null; this.src='${originalCoverUrl}'; this.classList.add('object-contain');"
                         loading="lazy" referrerpolicy="no-referrer">
