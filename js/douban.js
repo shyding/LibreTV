@@ -423,7 +423,10 @@ function renderRecommend(tag, pageLimit, pageStart) {
     container.classList.add("relative");
     container.insertAdjacentHTML('beforeend', loadingOverlayHTML);
     
-    const target = `https://movie.douban.com/j/search_subjects?type=${doubanMovieTvCurrentSwitch}&tag=${tag}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`;
+    const genreTags = ['动作','喜剧','爱情','科幻','悬疑','恐怖'];
+    const target = genreTags.includes(tag)
+        ? `https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=电影,${tag}&start=${pageStart}`
+        : `https://movie.douban.com/j/search_subjects?type=${doubanMovieTvCurrentSwitch}&tag=${tag}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`;
     
     // 使用通用请求函数
     fetchDoubanData(target)
