@@ -141,11 +141,12 @@ function fillSearchInput(title) {
     const safeTitle = title
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
     
     const input = document.getElementById('searchInput');
     if (input) {
-        input.value = safeTitle;
+        input.value = title;
         
         // 聚焦搜索框，便于用户立即使用键盘操作
         input.focus();
@@ -163,25 +164,26 @@ function fillAndSearch(title) {
     const safeTitle = title
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
     
     const input = document.getElementById('searchInput');
     if (input) {
-        input.value = safeTitle;
+        input.value = title;
         search(); // 使用已有的search函数执行搜索
         
         // 同时更新浏览器URL，使其反映当前的搜索状态
         try {
             // 使用URI编码确保特殊字符能够正确显示
-            const encodedQuery = encodeURIComponent(safeTitle);
+            const encodedQuery = encodeURIComponent(title);
             // 使用HTML5 History API更新URL，不刷新页面
             window.history.pushState(
-                { search: safeTitle }, 
-                `搜索: ${safeTitle} - LibreTV`, 
+                { search: title }, 
+                `搜索: ${title} - LibreTV`, 
                 `/s=${encodedQuery}`
             );
             // 更新页面标题
-            document.title = `搜索: ${safeTitle} - LibreTV`;
+            document.title = `搜索: ${title} - LibreTV`;
         } catch (e) {
             console.error('更新浏览器历史失败:', e);
         }
@@ -196,52 +198,27 @@ async function fillAndSearchWithDouban(title) {
     const safeTitle = title
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    
-    // 确保豆瓣资源API被选中
-    if (typeof selectedAPIs !== 'undefined' && !selectedAPIs.includes('dbzy')) {
-        // 在设置中勾选豆瓣资源API复选框
-        const doubanCheckbox = document.querySelector('input[id="api_dbzy"]');
-        if (doubanCheckbox) {
-            doubanCheckbox.checked = true;
-            
-            // 触发updateSelectedAPIs函数以更新状态
-            if (typeof updateSelectedAPIs === 'function') {
-                updateSelectedAPIs();
-            } else {
-                // 如果函数不可用，则手动添加到selectedAPIs
-                selectedAPIs.push('dbzy');
-                localStorage.setItem('selectedAPIs', JSON.stringify(selectedAPIs));
-                
-                // 更新选中API计数（如果有这个元素）
-                const countEl = document.getElementById('selectedAPICount');
-                if (countEl) {
-                    countEl.textContent = selectedAPIs.length;
-                }
-            }
-            
-            showToast('已自动选择豆瓣资源API', 'info');
-        }
-    }
+        .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
     
     // 填充搜索框并执行搜索
     const input = document.getElementById('searchInput');
     if (input) {
-        input.value = safeTitle;
+        input.value = title;
         await search(); // 使用已有的search函数执行搜索
         
         // 更新浏览器URL，使其反映当前的搜索状态
         try {
             // 使用URI编码确保特殊字符能够正确显示
-            const encodedQuery = encodeURIComponent(safeTitle);
+            const encodedQuery = encodeURIComponent(title);
             // 使用HTML5 History API更新URL，不刷新页面
             window.history.pushState(
-                { search: safeTitle }, 
-                `搜索: ${safeTitle} - LibreTV`, 
+                { search: title }, 
+                `搜索: ${title} - LibreTV`, 
                 `/s=${encodedQuery}`
             );
             // 更新页面标题
-            document.title = `搜索: ${safeTitle} - LibreTV`;
+            document.title = `搜索: ${title} - LibreTV`;
         } catch (e) {
             console.error('更新浏览器历史失败:', e);
         }
@@ -475,30 +452,10 @@ async function fetchDoubanData(url) {
         
         return await response.json();
     } catch (err) {
-        console.error("豆瓣 API 请求失败（直接代理）：", err);
-        
-        // 失败后尝试备用方法：作为备选
-        const fallbackUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`;
-        
-        try {
-            const fallbackResponse = await fetch(fallbackUrl);
-            
-            if (!fallbackResponse.ok) {
-                throw new Error(`备用API请求失败! 状态: ${fallbackResponse.status}`);
-            }
-            
-            const data = await fallbackResponse.json();
-            
-            // 解析原始内容
-            if (data && data.contents) {
-                return JSON.parse(data.contents);
-            } else {
-                throw new Error("无法获取有效数据");
-            }
-        } catch (fallbackErr) {
-            console.error("豆瓣 API 备用请求也失败：", fallbackErr);
-            throw fallbackErr; // 向上抛出错误，让调用者处理
-        }
+        console.error("豆瓣 API 请求失败：", err);
+        throw err;
+    } finally {
+        clearTimeout(timeoutId);
     }
 }
 
@@ -508,7 +465,8 @@ function renderDoubanCards(data, container) {
     const fragment = document.createDocumentFragment();
     
     // 如果没有数据
-    if (!data.subjects || data.subjects.length === 0) {
+    const subjects = data.subjects || data.data || [];
+    if (!subjects.length) {
         const emptyEl = document.createElement("div");
         emptyEl.className = "col-span-full text-center py-8";
         emptyEl.innerHTML = `
@@ -517,7 +475,7 @@ function renderDoubanCards(data, container) {
         fragment.appendChild(emptyEl);
     } else {
         // 循环创建每个影视卡片
-        data.subjects.forEach(item => {
+        subjects.forEach(item => {
             const card = document.createElement("div");
             card.className = "bg-[#111] hover:bg-[#222] transition-all duration-300 rounded-lg overflow-hidden flex flex-col transform hover:scale-105 shadow-md hover:shadow-lg";
             
@@ -525,7 +483,8 @@ function renderDoubanCards(data, container) {
             const safeTitle = item.title
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
             
             const safeRate = (item.rate || "暂无")
                 .replace(/</g, '&lt;')
@@ -536,7 +495,6 @@ function renderDoubanCards(data, container) {
             const originalCoverUrl = item.cover;
             
             // 2. 也准备代理URL作为备选
-            const proxiedCoverUrl = 'https://images.weserv.nl/?url=' + encodeURIComponent(originalCoverUrl.replace(/^https?:\/\//,''));
             const _h = localStorage.getItem('proxyAuthHash') || localStorage.getItem('passwordHash') || '';
             const proxiedCoverUrl = PROXY_URL + encodeURIComponent(originalCoverUrl) + (_h ? `?auth=${encodeURIComponent(_h)}&t=${Date.now()}` : '');
             
@@ -545,7 +503,7 @@ function renderDoubanCards(data, container) {
                 <div class="relative w-full aspect-[2/3] overflow-hidden cursor-pointer" onclick="fillAndSearchWithDouban('${safeTitle}')">
                     <img src="${proxiedCoverUrl}" alt="${safeTitle}" 
                         class="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
-                        onerror="this.onerror=null; this.src='${originalCoverUrl}'; this.classList.add('object-contain');"
+                        onerror="this.onerror=null; this.src='image/nomedia.png'; this.classList.add('object-contain');"
                         loading="lazy" referrerpolicy="no-referrer">
                     <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent opacity-60"></div>
                     <div class="absolute bottom-2 left-2 bg-black/70 text-white text-xs px-2 py-1 rounded-sm">
@@ -703,7 +661,8 @@ function addTag(tag) {
     const safeTag = tag
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
     
     // 确定当前使用的是电影还是电视剧标签
     const isMovie = doubanMovieTvCurrentSwitch === 'movie';

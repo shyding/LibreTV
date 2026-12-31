@@ -1,0 +1,8 @@
+/js/*
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+/css/*
+  Cache-Control: public, max-age=300, stale-while-revalidate=86400
+/libs/*
+  Cache-Control: public, max-age=604800, immutable
+/image/*
+  Cache-Control: public, max-age=604800
