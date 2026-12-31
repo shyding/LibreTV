@@ -153,6 +153,9 @@ const API_SITES = {
         api: 'https://cj.lziapi.com/api.php/provide/vod/',
         name: '量子资源站'
     },
+    jipin: { api: 'https://jipinvip1.com/api.php/provide/vod', name: '极品资源', adult: true },
+    danaizi: { api: 'https://apidanaizi.com/api.php/provide/vod', name: '大奶子资源', adult: true },
+    zy155: { api: 'https://155api.com/api.php/provide/vod', name: '155资源', adult: true },
 };
 
 // 定义合并方法

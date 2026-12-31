@@ -18,6 +18,9 @@
     "node-fetch": "^3.3.2"
   },
   "devDependencies": {
-    "nodemon": "^3.1.10"
+    "clean-css-cli": "^5.6.3",
+    "nodemon": "^3.1.10",
+    "tailwindcss": "^3.4.19",
+    "terser": "^5.51.4"
   }
 }

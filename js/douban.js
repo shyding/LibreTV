@@ -237,6 +237,19 @@ function renderDoubanMovieTvSwitch() {
     // 获取切换按钮元素
     const movieToggle = document.getElementById('douban-movie-toggle');
     const tvToggle = document.getElementById('douban-tv-toggle');
+    const adultToggle = document.getElementById('adult-toggle');
+    if (adultToggle) {
+        const syncAdult = () => adultToggle.classList.toggle('hidden', localStorage.getItem('yellowFilterEnabled') === 'true');
+        syncAdult();
+        document.getElementById('yellowFilterToggle')?.addEventListener('change', syncAdult);
+        adultToggle.addEventListener('click', function() {
+            doubanMovieTvCurrentSwitch = 'adult';
+            adultToggle.classList.add('bg-pink-600','text-white');
+            movieToggle.classList.remove('bg-pink-600','text-white');
+            tvToggle.classList.remove('bg-pink-600','text-white');
+            renderAdultList(1);
+        });
+    }
 
     if (!movieToggle ||!tvToggle) return;
 
@@ -756,4 +769,21 @@ function resetTagsToDefault() {
     renderRecommend(doubanCurrentTag, doubanPageSize, doubanPageStart);
     
     showToast('已恢复默认标签', 'success');
+}
+
+async function renderAdultList(page) {
+    const container = document.getElementById('douban-results');
+    if (!container) return;
+    container.innerHTML = '<div class="col-span-full text-center py-8 text-gray-400">加载中...</div>';
+    const apis = Object.values(API_SITES).filter(a => a.adult);
+    for (const api of apis) {
+        try {
+            const data = await fetchDoubanData(`${api.api}?ac=videolist&pg=${page}`);
+            const list = data.list || [];
+            if (!list.length) continue;
+            renderDoubanCards({subjects: list.map(v => ({title: v.vod_name, cover: v.vod_pic, rate: v.vod_remarks || '', url: '#'}))}, container);
+            return;
+        } catch (e) { console.error('adult source fail', api.name, e); }
+    }
+    container.innerHTML = '<div class="col-span-full text-center py-8 text-pink-500">暂无数据</div>';
 }
