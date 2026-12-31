@@ -548,8 +548,12 @@ function renderDoubanCards(data, container) {
             const proxiedCoverUrl = PROXY_URL + encodeURIComponent(originalCoverUrl) + (_h ? `?auth=${encodeURIComponent(_h)}&t=${Date.now()}` : '');
             
             // 为不同设备优化卡片布局
+            const jsTitle = item.title.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+            const clickAction = (item.vod_id && item.source_code)
+                ? `showDetails('${item.vod_id}', '${jsTitle}', '${item.source_code}')`
+                : `fillAndSearchWithDouban('${jsTitle}')`;
             card.innerHTML = `
-                <div class="relative w-full aspect-[2/3] overflow-hidden cursor-pointer" onclick="fillAndSearchWithDouban('${safeTitle}')">
+                <div class="relative w-full aspect-[2/3] overflow-hidden cursor-pointer" onclick="${clickAction}">
                     <img src="${proxiedCoverUrl}" alt="${safeTitle}" 
                         class="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
                         onerror="this.onerror=null; this.src='image/nomedia.png'; this.classList.add('object-contain');"
@@ -565,7 +569,7 @@ function renderDoubanCards(data, container) {
                     </div>
                 </div>
                 <div class="p-2 text-center bg-[#111]">
-                    <button onclick="fillAndSearchWithDouban('${safeTitle}')" 
+                    <button onclick="${clickAction}" 
                             class="text-sm font-medium text-white truncate w-full hover:text-pink-400 transition"
                             title="${safeTitle}">
                         ${safeTitle}
@@ -873,7 +877,7 @@ async function fetchAdultItems(apiKey, typeId, page) {
         try {
             const data = await fetchDoubanData(url);
             const list = (data && data.list) || [];
-            if (list.length) return list.map(v => ({title: v.vod_name, cover: v.vod_pic, rate: v.vod_remarks || '', url: '#'}));
+            if (list.length) return list.map(v => ({title: v.vod_name, cover: v.vod_pic, rate: v.vod_remarks || '', url: '#', vod_id: v.vod_id, source_code: apiKey}));
             lastErr = new Error('empty');
         } catch (e) { lastErr = e; }
     }
