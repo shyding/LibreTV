@@ -958,52 +958,58 @@ function renderPlatformTags(tagContainer){
 async function renderPlatformPanel(){
     const gen=doubanRenderGen;
     const container=document.getElementById('douban-results'); if(!container) return;
-    const last=localStorage.getItem('lastPlatform')||'iqiyi';
-    const mainQ=document.querySelector('input[type="text"]')?.value?.trim()||'';
-    container.innerHTML=`<div class="col-span-full bg-[#1a1a1a] border border-[#333] rounded-lg p-4">
-      <div class="text-white font-bold mb-2">搜片名直达各平台官方页</div>
-      <div class="flex gap-2 mb-3"><input id="platform-q" class="flex-1 min-w-0 bg-black text-white border border-[#444] rounded px-3 py-2" placeholder="输入片名" value="${platformEsc(mainQ)}">
-      <button id="platform-paste" class="px-3 py-2 rounded bg-[#333] text-white">一键粘贴</button></div>
-      <div id="platform-btns" class="flex flex-wrap gap-2 mb-3"></div>
-      <div class="flex gap-2 mb-4"><input id="platform-url" class="flex-1 min-w-0 bg-black text-white border border-[#444] rounded px-3 py-2" placeholder="备用: 粘贴官方视频链接">
-      <button id="platform-open-url" class="px-3 py-2 rounded bg-pink-600 text-white">打开官方页</button></div>
-      <div class="text-gray-400 text-sm mb-2">热门片单: 点片名后选平台</div>
-      <div id="platform-hot" class="flex flex-wrap gap-2 text-gray-300">加载中...</div></div>`;
-    const qInput=document.getElementById('platform-q');
-    const btns=document.getElementById('platform-btns');
-    PLATFORMS.forEach(p=>{
-        const b=document.createElement('button');
-        b.className='px-3 py-2 rounded text-white '+(p.id===last?'bg-pink-600':'bg-[#333] hover:bg-pink-700');
-        b.textContent=p.name;
-        b.onclick=()=>{const q=qInput.value.trim(); if(!q){qInput.focus();return;} openPlatformSearch(p.id,q); renderPlatformPanel();};
-        btns.appendChild(b);
+    // 免输入: 按平台分组拉热门列表, 点条目直达官方页; 平台榜单接口失败时用豆瓣热门兜底
+    const feeds=[
+      {pid:'iqiyi', tag:'热门', type:'movie'},
+      {pid:'tencent', tag:'热门', type:'tv'},
+      {pid:'youku', tag:'最新', type:'movie'},
+      {pid:'mgtv', tag:'综艺', type:'tv'},
+      {pid:'bilibili', tag:'日本动画', type:'tv'},
+      {pid:'migu', tag:'国产剧', type:'tv'}
+    ];
+    container.innerHTML='<div class="col-span-full text-center py-4 text-gray-400">加载各平台热门列表...</div>';
+    const sections=feeds.map(f=>{
+        const plat=PLATFORMS.find(x=>x.id===f.pid);
+        const sec=document.createElement('div');
+        sec.className='col-span-full mb-4';
+        sec.innerHTML=`<div class="flex items-center justify-between mb-2"><span class="text-white font-bold">${plat.name} 热门</span><a class="text-pink-400 text-sm" href="${plat.home}" target="_blank" rel="noopener">打开${plat.name} ›</a></div><div class="grid grid-cols-4 gap-2" data-feed="${f.pid}"><span class="text-gray-500 text-sm col-span-full">加载中...</span></div>`;
+        return sec;
     });
-    document.getElementById('platform-paste').onclick=async()=>{
-        try{const t=await navigator.clipboard.readText(); if(/^https?:\/\//.test(t.trim())) document.getElementById('platform-url').value=t.trim(); else qInput.value=t.trim();}
-        catch(e){qInput.focus();}
+    container.innerHTML='';
+    sections.forEach(sec=>container.appendChild(sec));
+    const backup=document.createElement('div');
+    backup.className='col-span-full mt-2';
+    backup.innerHTML=`<details><summary class="text-gray-500 text-sm cursor-pointer">备用: 手动搜片名</summary><div class="flex gap-2 mt-2"><input id="platform-q" class="flex-1 min-w-0 bg-black text-white border border-[#444] rounded px-3 py-2" placeholder="输入片名"><button id="platform-go" class="px-3 py-2 rounded bg-pink-600 text-white">去${PLATFORMS.find(x=>x.id===(localStorage.getItem('lastPlatform')||'iqiyi')).name}搜</button></div></details>`;
+    container.appendChild(backup);
+    backup.querySelector('#platform-go').onclick=()=>{
+        const q=backup.querySelector('#platform-q').value.trim(); if(!q) return;
+        openPlatformSearch(localStorage.getItem('lastPlatform')||'iqiyi', q);
     };
-    document.getElementById('platform-open-url').onclick=()=>{
-        const v=document.getElementById('platform-url').value.trim();
-        try{const u=new URL(v); const ok=PLATFORMS.some(p=>p.hosts.some(h=>u.hostname===h||u.hostname.endsWith('.'+h)));
-            if(!ok){alert('只支持爱奇艺/腾讯/优酷/芒果/B站/咪咕官方链接');return;}
-            window.open(u.href,'_blank','noopener');
-        }catch(e){alert('链接格式不正确');}
-    };
-    try{
-        const data=await fetchDoubanData('https://movie.douban.com/j/search_subjects?type=movie&tag='+encodeURIComponent('热门')+'&sort=recommend&page_limit=16&page_start=0');
+    await Promise.allSettled(feeds.map(async f=>{
+        const plat=PLATFORMS.find(x=>x.id===f.pid);
+        let items=[];
+        try{
+            if(f.pid==='bilibili'){
+                const d=await fetchDoubanData('https://api.bilibili.com/pgc/web/rank/list?season_type=1',4000,true);
+                items=((d.result&&d.result.list)||[]).map(it=>({title:it.title,cover:it.cover,url:it.url})).filter(it=>it.title);
+            }
+        }catch(e){}
+        if(!items.length){
+            const d=await fetchDoubanData('https://movie.douban.com/j/search_subjects?type='+f.type+'&tag='+encodeURIComponent(f.tag)+'&sort=recommend&page_limit=8&page_start=0',6000,true);
+            items=(d.subjects||[]).map(it=>({title:it.title,cover:it.cover,rate:it.rate}));
+        }
         if(gen!==doubanRenderGen||doubanMovieTvCurrentSwitch!=='platform') return;
-        const hot=document.getElementById('platform-hot'); if(!hot) return;
-        hot.innerHTML='';
-        (data.subjects||[]).forEach(it=>{
-            const b=document.createElement('button');
-            b.className='px-3 py-1.5 rounded bg-black border border-[#444] hover:border-pink-500 text-gray-200';
-            b.textContent=it.title;
-            b.onclick=()=>{qInput.value=it.title; qInput.scrollIntoView({behavior:'smooth',block:'center'});};
-            hot.appendChild(b);
+        const grid=container.querySelector(`[data-feed="${f.pid}"]`); if(!grid) return;
+        grid.innerHTML='';
+        items.slice(0,8).forEach(it=>{
+            const a=document.createElement('a');
+            a.href=it.url||plat.search(it.title); a.target='_blank'; a.rel='noopener';
+            a.className='block bg-[#1a1a1a] border border-[#333] rounded overflow-hidden hover:border-pink-500';
+            a.onclick=()=>localStorage.setItem('lastPlatform',f.pid);
+            let _h=localStorage.getItem('proxyAuthHash')||''; if(!_h){try{_h=JSON.parse(localStorage.getItem('passwordVerified')||'{}').passwordHash||'';}catch(e){}} if(!_h&&window.__ENV__&&window.__ENV__.PASSWORD)_h=window.__ENV__.PASSWORD; const coverUrl=it.cover?(PROXY_URL+encodeURIComponent(it.cover)+(_h?`?auth=${encodeURIComponent(_h)}&t=${Date.now()}`:'')):''; const cover=coverUrl?`<img src="${platformEsc(coverUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer" class="w-full aspect-[3/4] object-cover" onerror="this.style.display='none'">`:'';
+            a.innerHTML=`${cover}<div class="p-1.5 text-xs text-gray-200 truncate">${platformEsc(it.title)}</div>${it.rate?`<div class="px-1.5 pb-1.5 text-xs text-amber-400">★ ${platformEsc(it.rate)}</div>`:''}`;
+            grid.appendChild(a);
         });
-        if(!hot.children.length) hot.textContent='暂无热门片单，可直接搜片名';
-    }catch(e){
-        const hot=document.getElementById('platform-hot');
-        if(hot&&gen===doubanRenderGen) hot.textContent='热门片单加载失败，可直接搜片名';
-    }
+        if(!grid.children.length) grid.innerHTML='<span class="text-gray-500 text-sm col-span-full">暂无列表, 点上方打开平台</span>';
+    }));
 }
