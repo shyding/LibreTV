@@ -156,6 +156,10 @@ const API_SITES = {
     jipin: { api: 'https://jipinvip1.com/api.php/provide/vod', name: '极品资源', adult: true },
     danaizi: { api: 'https://apidanaizi.com/api.php/provide/vod', name: '大奶子资源', adult: true },
     zy155: { api: 'https://155api.com/api.php/provide/vod', name: '155资源', adult: true },
+    ffzy3: { api: 'https://api.ffzyapi.com/api.php/provide/vod', name: '非凡资源3' },
+    ikun2: { api: 'https://ikunzy.com/api.php/provide/vod', name: 'iKun资源2' },
+    mdzy2: { api: 'https://mdzyapi.com/api.php/provide/vod', name: '魔都资源3' },
+    zy155b: { api: 'https://www.155api.com/api.php/provide/vod', name: '155资源2', adult: true },
 };
 
 // 定义合并方法

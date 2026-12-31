@@ -462,10 +462,10 @@ function renderRecommend(tag, pageLimit, pageStart) {
         });
 }
 
-async function fetchDoubanDataOnce(url) {
+async function fetchDoubanDataOnce(url, timeoutMs) {
     // 添加超时控制
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10秒超时
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs || 10000);
     
     // 设置请求选项，包括信号和头部
     const fetchOptions = {
@@ -501,9 +501,9 @@ async function fetchDoubanDataOnce(url) {
 }
 
 // 豆瓣/上游偶发超时, 失败重试一次
-async function fetchDoubanData(url) {
-    try { return await fetchDoubanDataOnce(url); }
-    catch (e) { return await fetchDoubanDataOnce(url); }
+async function fetchDoubanData(url, timeoutMs, noRetry) {
+    try { return await fetchDoubanDataOnce(url, timeoutMs); }
+    catch (e) { if (noRetry) throw e; return await fetchDoubanDataOnce(url, timeoutMs); }
 }
 
 // 抽取渲染豆瓣卡片的逻辑到单独函数
@@ -868,20 +868,21 @@ function renderAdultTags(tagContainer) {
     });
 }
 
+const adultCache = new Map();
 async function fetchAdultItems(apiKey, typeId, page) {
     const api = API_SITES[apiKey];
     if (!api) return [];
+    const cacheKey = apiKey + '|' + typeId + '|' + page;
+    const hit = adultCache.get(cacheKey);
+    if (hit && Date.now() - hit.t < 300000) return hit.v;
     const url = `${api.api}?ac=videolist&pg=${page}` + (typeof typeId === 'string' && typeId.startsWith('wd:') ? `&wd=${encodeURIComponent(typeId.slice(3))}` : (typeId ? `&t=${typeId}` : ''));
-    let lastErr = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-        try {
-            const data = await fetchDoubanData(url);
-            const list = (data && data.list) || [];
-            if (list.length) return list.map(v => ({title: v.vod_name, cover: v.vod_pic, rate: v.vod_remarks || '', url: '#', vod_id: v.vod_id, source_code: apiKey}));
-            lastErr = new Error('empty');
-        } catch (e) { lastErr = e; }
-    }
-    throw lastErr || new Error('empty');
+    // 单源4秒超时不重试: 慢源直接丢弃, 不拖死整类 (原10秒x两层重试最慢40秒)
+    const data = await fetchDoubanData(url, 4000, true);
+    const list = (data && data.list) || [];
+    if (!list.length) throw new Error('empty');
+    const v = list.map(x => ({title: x.vod_name, cover: x.vod_pic, rate: x.vod_remarks || '', url: '#', vod_id: x.vod_id, source_code: apiKey}));
+    adultCache.set(cacheKey, {t: Date.now(), v});
+    return v;
 }
 
 async function renderAdultList(page) {
@@ -889,12 +890,11 @@ async function renderAdultList(page) {
     if (!container) return;
     const gen = doubanRenderGen, cat = adultCurrentCat;
     container.innerHTML = '<div class="col-span-full text-center py-8 text-gray-400">加载中...</div>';
-    try {
-        const sources = ADULT_CATS[cat] || [['jipin',null],['danaizi',null],['zy155',null]];
-        const settled = await Promise.allSettled(sources.map(([k, t]) => fetchAdultItems(k, t, page)));
+    const sources = ADULT_CATS[cat] || [['jipin',null],['danaizi',null],['zy155',null],['zy155b',null]];
+    const groups = [];
+    let rendered = false;
+    const mergeRender = () => {
         if (gen !== doubanRenderGen || doubanMovieTvCurrentSwitch !== 'adult' || cat !== adultCurrentCat) return;
-        const groups = settled.filter(r => r.status === 'fulfilled').map(r => r.value);
-        // 交错合并各源各地区, 按标题去重, 避免单一来源占满
         const items = [], seen = new Set();
         for (let i = 0; items.length < 24; i++) {
             let added = false;
@@ -904,10 +904,10 @@ async function renderAdultList(page) {
             }
             if (!added) break;
         }
-        if (!items.length) throw new Error('empty');
-        renderDoubanCards({subjects: items.slice(0, 24)}, container);
-    } catch (e) {
-        if (gen !== doubanRenderGen || doubanMovieTvCurrentSwitch !== 'adult') return;
-        container.innerHTML = '<div class="col-span-full text-center py-8 text-pink-500">暂无数据，请换分类或刷新</div>';
-    }
+        if (items.length) { rendered = true; renderDoubanCards({subjects: items.slice(0, 24)}, container); }
+    };
+    // 先到先渲染: 任一源返回立即出首屏, 其余源回来再合并刷新
+    await Promise.allSettled(sources.map(([k, t]) => fetchAdultItems(k, t, page).then(v => { groups.push(v); mergeRender(); })));
+    if (gen !== doubanRenderGen || doubanMovieTvCurrentSwitch !== 'adult' || cat !== adultCurrentCat) return;
+    if (!rendered) container.innerHTML = '<div class="col-span-full text-center py-8 text-pink-500">暂无数据，请换分类或刷新</div>';
 }
