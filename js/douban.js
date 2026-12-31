@@ -331,24 +331,6 @@ function renderDoubanTags(tags) {
     };
     tagContainer.appendChild(manageBtn);
 
-    // 成人入口: 标签行内, 黄色过滤关闭时显示
-    if (localStorage.getItem('yellowFilterEnabled') !== 'true') {
-        const adultBtn = document.createElement('button');
-        adultBtn.className = 'py-1.5 px-3.5 rounded text-sm font-medium transition-all duration-300 bg-[#1a1a1a] text-pink-400 hover:bg-pink-700 hover:text-white border border-pink-900 hover:border-white';
-        adultBtn.textContent = '成人';
-        adultBtn.onclick = function() {
-            doubanRenderGen++;
-            doubanMovieTvCurrentSwitch = 'adult';
-            adultCurrentCat = '全部';
-            adultPage = 1;
-            document.getElementById('douban-movie-toggle')?.classList.remove('bg-pink-600','text-white');
-            document.getElementById('douban-tv-toggle')?.classList.remove('bg-pink-600','text-white');
-            renderDoubanTags();
-            renderAdultList(1);
-        };
-        tagContainer.appendChild(adultBtn);
-    }
-
     // 添加所有标签
     currentTags.forEach(tag => {
         const btn = document.createElement('button');
@@ -377,6 +359,24 @@ function renderDoubanTags(tags) {
         
         tagContainer.appendChild(btn);
     });
+
+    // 成人入口: 标签行内, 黄色过滤关闭时显示
+    if (localStorage.getItem('yellowFilterEnabled') !== 'true') {
+        const adultBtn = document.createElement('button');
+        adultBtn.className = 'py-1.5 px-3.5 rounded text-sm font-medium transition-all duration-300 bg-[#1a1a1a] text-pink-400 hover:bg-pink-700 hover:text-white border border-pink-900 hover:border-white';
+        adultBtn.textContent = '成人';
+        adultBtn.onclick = function() {
+            doubanRenderGen++;
+            doubanMovieTvCurrentSwitch = 'adult';
+            adultCurrentCat = '全部';
+            adultPage = 1;
+            document.getElementById('douban-movie-toggle')?.classList.remove('bg-pink-600','text-white');
+            document.getElementById('douban-tv-toggle')?.classList.remove('bg-pink-600','text-white');
+            renderDoubanTags();
+            renderAdultList(1);
+        };
+        tagContainer.appendChild(adultBtn);
+    }
 }
 
 // 设置换一批按钮事件
