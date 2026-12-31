@@ -531,7 +531,9 @@ export async function onRequest(context) {
                         return createM3u8Response(processedM3u8);
                     } else {
                         logDebug(`从缓存返回非 M3U8 内容: ${targetUrl}`);
-                        return createResponse(content, 200, new Headers(headers));
+                        const _ch = new Headers(headers);
+                        _ch.delete('content-length'); _ch.delete('content-encoding'); _ch.delete('transfer-encoding');
+                        return createResponse(content, 200, _ch);
                     }
                 } else {
                      logDebug(`[缓存未命中] 原始内容: ${targetUrl}`);
@@ -568,6 +570,10 @@ export async function onRequest(context) {
         } else {
             logDebug(`内容不是 M3U8 (类型: ${contentType})，直接返回: ${targetUrl}`);
             const finalHeaders = new Headers(responseHeaders);
+            // 正文已由 fetch 解压/转文本, 上游长度与编码头与实际正文不一致会截断 JSON, 必须剥离
+            finalHeaders.delete('content-length');
+            finalHeaders.delete('content-encoding');
+            finalHeaders.delete('transfer-encoding');
             finalHeaders.set('Cache-Control', `public, max-age=${CACHE_TTL}`);
             // 添加 CORS 头，确保非 M3U8 内容也能跨域访问（例如图片、字幕文件等）
             finalHeaders.set("Access-Control-Allow-Origin", "*");

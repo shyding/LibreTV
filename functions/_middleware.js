@@ -17,8 +17,10 @@ export async function onRequest(context) {
     html = html.replace('window.__ENV__.PASSWORD = "{{PASSWORD}}";', 
       `window.__ENV__.PASSWORD = "${passwordHash}";`);
     
+    const _h = new Headers(response.headers);
+    _h.delete('content-length'); _h.delete('content-encoding');
     return new Response(html, {
-      headers: response.headers,
+      headers: _h,
       status: response.status,
       statusText: response.statusText,
     });

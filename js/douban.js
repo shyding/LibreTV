@@ -52,6 +52,7 @@ let doubanMovieTvCurrentSwitch = 'movie';
 let adultCurrentCat = '全部';
 let adultPage = 1;
 let adultDetailCats = null;
+let doubanRenderGen = 0; // 模式/分类切换代次, 丢弃过期异步结果, 防成人分类污染正常标签与列表
 let doubanCurrentTag = '热门';
 let doubanPageStart = 0;
 const doubanPageSize = 16; // 一次显示的项目数量
@@ -100,6 +101,8 @@ function initDouban() {
     // 黄色过滤开关变化时刷新标签行(成人入口显隐); 开启过滤时退出成人模式
     document.getElementById('yellowFilterToggle')?.addEventListener('change', function() {
         if (localStorage.getItem('yellowFilterEnabled') === 'true' && doubanMovieTvCurrentSwitch === 'adult') {
+            doubanRenderGen++;
+            doubanRenderGen++;
             doubanMovieTvCurrentSwitch = 'movie';
             doubanCurrentTag = '热门'; doubanPageStart = 0;
             document.getElementById('douban-movie-toggle')?.classList.add('bg-pink-600','text-white');
@@ -262,6 +265,7 @@ function renderDoubanMovieTvSwitch() {
             tvToggle.classList.remove('bg-pink-600', 'text-white');
             tvToggle.classList.add('text-gray-300');
             
+            doubanRenderGen++;
             doubanMovieTvCurrentSwitch = 'movie';
             doubanCurrentTag = '热门';
 
@@ -288,6 +292,7 @@ function renderDoubanMovieTvSwitch() {
             movieToggle.classList.remove('bg-pink-600', 'text-white');
             movieToggle.classList.add('text-gray-300');
             
+            doubanRenderGen++;
             doubanMovieTvCurrentSwitch = 'tv';
             doubanCurrentTag = '热门';
 
@@ -332,6 +337,7 @@ function renderDoubanTags(tags) {
         adultBtn.className = 'py-1.5 px-3.5 rounded text-sm font-medium transition-all duration-300 bg-[#1a1a1a] text-pink-400 hover:bg-pink-700 hover:text-white border border-pink-900 hover:border-white';
         adultBtn.textContent = '成人';
         adultBtn.onclick = function() {
+            doubanRenderGen++;
             doubanMovieTvCurrentSwitch = 'adult';
             adultCurrentCat = '全部';
             adultPage = 1;
@@ -437,12 +443,15 @@ function renderRecommend(tag, pageLimit, pageStart) {
         ? `https://movie.douban.com/j/new_search_subjects?sort=T&range=0,10&tags=电影,${tag}&start=${pageStart}`
         : `https://movie.douban.com/j/search_subjects?type=${doubanMovieTvCurrentSwitch}&tag=${tag}&sort=recommend&page_limit=${pageLimit}&page_start=${pageStart}`;
     
+    const _gen = doubanRenderGen, _sw = doubanMovieTvCurrentSwitch;
     // 使用通用请求函数
     fetchDoubanData(target)
         .then(data => {
+            if (_gen !== doubanRenderGen || _sw !== doubanMovieTvCurrentSwitch || _sw === 'adult') return;
             renderDoubanCards(data, container);
         })
         .catch(error => {
+            if (_gen !== doubanRenderGen || _sw !== doubanMovieTvCurrentSwitch || _sw === 'adult') return;
             console.error("获取豆瓣数据失败：", error);
             container.innerHTML = `
                 <div class="col-span-full text-center py-8">
@@ -790,24 +799,31 @@ function resetTagsToDefault() {
     showToast('已恢复默认标签', 'success');
 }
 
-// 成人地区分类: 跨源合并 (源key, 分类id), 实测均有数据
-const ADULT_REGIONS = {
+// 成人分类: 全部跨源跨地区合并 (源key, 分类id), 2026-12-31 经 tv 代理逐个实测均 20 条有数据
+// 明细分类同样跨源合并 (如制服诱惑含极品/大奶子国产制服丝袜/155, 不再只有日本来源), 无数据分类已剔除
+const ADULT_CATS = {
     '国产': [['jipin',55],['jipin',89],['danaizi',21],['danaizi',26],['zy155',2],['zy155',10]],
     '日本': [['jipin',57],['jipin',54],['jipin',62],['zy155',1],['zy155',6]],
-    '欧美': [['jipin',58],['danaizi',45],['zy155',8],['zy155',37]]
+    '欧美': [['jipin',58],['danaizi',45],['zy155',8],['zy155',37]],
+    '制服诱惑': [['jipin',64],['danaizi',36],['danaizi',24],['zy155',3]],
+    '巨乳系列': [['jipin',70],['zy155',15]],
+    '人妻熟女': [['jipin',63],['jipin',85],['danaizi',46],['zy155',11]],
+    '自拍偷拍': [['jipin',60],['danaizi',23],['zy155',10]],
+    '中文字幕': [['jipin',62],['danaizi',38],['zy155',6]],
+    '无码专区': [['jipin',54],['danaizi',39],['zy155',1],['zy155',37]],
+    'AV明星': [['jipin',66],['zy155',38]],
+    'SM重味': [['jipin',68],['danaizi',47],['zy155',39]],
+    '动漫精品': [['jipin',59],['danaizi',48],['zy155',7]],
+    '伦理影片': [['jipin',61],['zy155',4]],
+    '精品探花': [['jipin',81],['danaizi',26]],
+    '网红主播': [['jipin',82],['danaizi',21],['zy155',9],['zy155',35]],
+    '教师学生': [['jipin',74],['danaizi',27]],
+    'AI换脸': [['jipin',76],['danaizi',33],['zy155',5]],
+    'AV解说': [['jipin',78],['danaizi',28],['zy155',40]],
+    '多人群交': [['danaizi',40],['zy155',14]],
+    '女同性恋': [['danaizi',50],['zy155',13]]
 };
-const ADULT_DETAIL_FALLBACK = [[64,'制服诱惑'],[70,'巨乳系列'],[63,'人妻系列'],[85,'熟女少妇'],[60,'自拍偷拍'],[81,'精品探花'],[74,'教师学生'],[93,'百合女同'],[68,'SM重味'],[59,'动漫精品'],[61,'伦理影片'],[66,'AV明星']];
-
-async function loadAdultDetailCats() {
-    if (adultDetailCats) return adultDetailCats;
-    try {
-        const api = API_SITES.jipin;
-        const data = await fetchDoubanData(`${api.api}?ac=list`);
-        const cats = (data.class || []).filter(c => c.type_pid !== 0).map(c => [c.type_id, c.type_name]);
-        adultDetailCats = cats.length ? cats : ADULT_DETAIL_FALLBACK;
-    } catch (e) { adultDetailCats = ADULT_DETAIL_FALLBACK; }
-    return adultDetailCats;
-}
+const ADULT_CAT_ORDER = ['全部','国产','日本','欧美','制服诱惑','巨乳系列','人妻熟女','自拍偷拍','中文字幕','无码专区','AV明星','SM重味','动漫精品','伦理影片','精品探花','网红主播','教师学生','AI换脸','AV解说','多人群交','女同性恋'];
 
 function adultTagBtn(label, active, onclick) {
     const btn = document.createElement('button');
@@ -819,27 +835,23 @@ function adultTagBtn(label, active, onclick) {
     return btn;
 }
 
-async function renderAdultTags(tagContainer) {
+// 同步渲染: 成人二级分类只在成人模式出现, 切回电影/电视剧立即恢复正常标签, 无异步残留
+function renderAdultTags(tagContainer) {
     tagContainer.innerHTML = '';
-    const back = adultTagBtn('← 返回', false, function() {
+    tagContainer.appendChild(adultTagBtn('← 返回', false, function() {
+        doubanRenderGen++;
         doubanMovieTvCurrentSwitch = 'movie';
         doubanCurrentTag = '热门'; doubanPageStart = 0;
         document.getElementById('douban-movie-toggle')?.classList.add('bg-pink-600','text-white');
+        document.getElementById('douban-tv-toggle')?.classList.remove('bg-pink-600','text-white');
         renderDoubanTags();
         renderRecommend(doubanCurrentTag, doubanPageSize, doubanPageStart);
-    });
-    tagContainer.appendChild(back);
-    ['全部','国产','日本','欧美'].forEach(cat => {
+    }));
+    ADULT_CAT_ORDER.forEach(cat => {
         tagContainer.appendChild(adultTagBtn(cat, adultCurrentCat === cat, function() {
+            if (adultCurrentCat === cat) return;
+            doubanRenderGen++;
             adultCurrentCat = cat; adultPage = 1;
-            renderDoubanTags(); renderAdultList(1);
-        }));
-    });
-    const cats = await loadAdultDetailCats();
-    if (doubanMovieTvCurrentSwitch !== 'adult') return;
-    cats.forEach(([id, name]) => {
-        tagContainer.appendChild(adultTagBtn(name, adultCurrentCat === 't:' + id, function() {
-            adultCurrentCat = 't:' + id; adultPage = 1;
             renderDoubanTags(); renderAdultList(1);
         }));
     });
@@ -849,36 +861,42 @@ async function fetchAdultItems(apiKey, typeId, page) {
     const api = API_SITES[apiKey];
     if (!api) return [];
     const url = `${api.api}?ac=videolist&pg=${page}` + (typeId ? `&t=${typeId}` : '');
-    const data = await fetchDoubanData(url);
-    return (data.list || []).map(v => ({title: v.vod_name, cover: v.vod_pic, rate: v.vod_remarks || '', url: '#'}));
+    let lastErr = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const data = await fetchDoubanData(url);
+            const list = (data && data.list) || [];
+            if (list.length) return list.map(v => ({title: v.vod_name, cover: v.vod_pic, rate: v.vod_remarks || '', url: '#'}));
+            lastErr = new Error('empty');
+        } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('empty');
 }
 
 async function renderAdultList(page) {
     const container = document.getElementById('douban-results');
     if (!container) return;
+    const gen = doubanRenderGen, cat = adultCurrentCat;
     container.innerHTML = '<div class="col-span-full text-center py-8 text-gray-400">加载中...</div>';
     try {
-        let items = [];
-        if (ADULT_REGIONS[adultCurrentCat]) {
-            const groups = await Promise.all(ADULT_REGIONS[adultCurrentCat].map(([k, t]) =>
-                fetchAdultItems(k, t, page).catch(() => [])));
-            // 交错合并各源, 避免单一来源占满
-            for (let i = 0; items.length < 24; i++) {
-                let added = false;
-                for (const g of groups) { if (g[i]) { items.push(g[i]); added = true; } }
-                if (!added) break;
+        const sources = ADULT_CATS[cat] || [['jipin',null],['danaizi',null],['zy155',null]];
+        const settled = await Promise.allSettled(sources.map(([k, t]) => fetchAdultItems(k, t, page)));
+        if (gen !== doubanRenderGen || doubanMovieTvCurrentSwitch !== 'adult' || cat !== adultCurrentCat) return;
+        const groups = settled.filter(r => r.status === 'fulfilled').map(r => r.value);
+        // 交错合并各源各地区, 按标题去重, 避免单一来源占满
+        const items = [], seen = new Set();
+        for (let i = 0; items.length < 24; i++) {
+            let added = false;
+            for (const g of groups) {
+                if (g[i] && !seen.has(g[i].title)) { seen.add(g[i].title); items.push(g[i]); added = true; }
+                if (items.length >= 24) break;
             }
-            items = items.slice(0, 24);
-        } else if (adultCurrentCat.startsWith('t:')) {
-            items = await fetchAdultItems('jipin', adultCurrentCat.slice(2), page);
-        } else {
-            for (const k of ['jipin','danaizi','zy155']) {
-                try { items = await fetchAdultItems(k, null, page); if (items.length) break; } catch (e) {}
-            }
+            if (!added) break;
         }
         if (!items.length) throw new Error('empty');
-        renderDoubanCards({subjects: items}, container);
+        renderDoubanCards({subjects: items.slice(0, 24)}, container);
     } catch (e) {
+        if (gen !== doubanRenderGen || doubanMovieTvCurrentSwitch !== 'adult') return;
         container.innerHTML = '<div class="col-span-full text-center py-8 text-pink-500">暂无数据，请换分类或刷新</div>';
     }
 }
