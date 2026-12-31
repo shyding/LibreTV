@@ -495,7 +495,9 @@ function renderDoubanCards(data, container) {
             const originalCoverUrl = item.cover;
             
             // 2. 也准备代理URL作为备选
-            const _h = localStorage.getItem('proxyAuthHash') || localStorage.getItem('passwordHash') || '';
+            let _h = localStorage.getItem('proxyAuthHash') || '';
+            if (!_h) { try { _h = JSON.parse(localStorage.getItem('passwordVerified') || '{}').passwordHash || ''; } catch (e) {} }
+            if (!_h && window.__ENV__ && window.__ENV__.PASSWORD) _h = window.__ENV__.PASSWORD;
             const proxiedCoverUrl = PROXY_URL + encodeURIComponent(originalCoverUrl) + (_h ? `?auth=${encodeURIComponent(_h)}&t=${Date.now()}` : '');
             
             // 为不同设备优化卡片布局

@@ -22,9 +22,9 @@ async function getPasswordHash() {
     }
     
     // 2. 尝试从密码验证状态获取（password.js 验证后存储的哈希）
-    const passwordVerified = localStorage.getItem('passwordVerified');
-    const storedPasswordHash = localStorage.getItem('passwordHash');
-    if (passwordVerified === 'true' && storedPasswordHash) {
+    let storedPasswordHash = localStorage.getItem('passwordHash');
+    if (!storedPasswordHash) { try { storedPasswordHash = JSON.parse(localStorage.getItem('passwordVerified') || '{}').passwordHash; } catch (e) {} }
+    if (storedPasswordHash) {
         localStorage.setItem('proxyAuthHash', storedPasswordHash);
         cachedPasswordHash = storedPasswordHash;
         return storedPasswordHash;
