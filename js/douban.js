@@ -462,7 +462,7 @@ function renderRecommend(tag, pageLimit, pageStart) {
         });
 }
 
-async function fetchDoubanData(url) {
+async function fetchDoubanDataOnce(url) {
     // 添加超时控制
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000); // 10秒超时
@@ -498,6 +498,12 @@ async function fetchDoubanData(url) {
     } finally {
         clearTimeout(timeoutId);
     }
+}
+
+// 豆瓣/上游偶发超时, 失败重试一次
+async function fetchDoubanData(url) {
+    try { return await fetchDoubanDataOnce(url); }
+    catch (e) { return await fetchDoubanDataOnce(url); }
 }
 
 // 抽取渲染豆瓣卡片的逻辑到单独函数
@@ -821,9 +827,10 @@ const ADULT_CATS = {
     'AI换脸': [['jipin',76],['danaizi',33],['zy155',5]],
     'AV解说': [['jipin',78],['danaizi',28],['zy155',40]],
     '多人群交': [['danaizi',40],['zy155',14]],
-    '女同性恋': [['danaizi',50],['zy155',13]]
+    '女同性恋': [['danaizi',50],['zy155',13]],
+    '汉服': [['jipin','wd:汉服'],['danaizi','wd:汉服'],['zy155','wd:汉服']]
 };
-const ADULT_CAT_ORDER = ['全部','国产','日本','欧美','制服诱惑','巨乳系列','人妻熟女','自拍偷拍','中文字幕','无码专区','AV明星','SM重味','动漫精品','伦理影片','精品探花','网红主播','教师学生','AI换脸','AV解说','多人群交','女同性恋'];
+const ADULT_CAT_ORDER = ['全部','国产','日本','欧美','制服诱惑','巨乳系列','人妻熟女','自拍偷拍','中文字幕','无码专区','AV明星','SM重味','动漫精品','伦理影片','精品探花','网红主播','教师学生','AI换脸','AV解说','多人群交','女同性恋','汉服'];
 
 function adultTagBtn(label, active, onclick) {
     const btn = document.createElement('button');
@@ -860,7 +867,7 @@ function renderAdultTags(tagContainer) {
 async function fetchAdultItems(apiKey, typeId, page) {
     const api = API_SITES[apiKey];
     if (!api) return [];
-    const url = `${api.api}?ac=videolist&pg=${page}` + (typeId ? `&t=${typeId}` : '');
+    const url = `${api.api}?ac=videolist&pg=${page}` + (typeof typeId === 'string' && typeId.startsWith('wd:') ? `&wd=${encodeURIComponent(typeId.slice(3))}` : (typeId ? `&t=${typeId}` : ''));
     let lastErr = null;
     for (let attempt = 0; attempt < 2; attempt++) {
         try {
