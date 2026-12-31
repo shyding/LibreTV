@@ -49,6 +49,9 @@ function saveUserTags() {
 }
 
 let doubanMovieTvCurrentSwitch = 'movie';
+let adultCurrentCat = '全部';
+let adultPage = 1;
+let adultDetailCats = null;
 let doubanCurrentTag = '热门';
 let doubanPageStart = 0;
 const doubanPageSize = 16; // 一次显示的项目数量
@@ -93,6 +96,17 @@ function initDouban() {
         // 滚动到页面顶部
         window.scrollTo(0, 0);
     }
+
+    // 黄色过滤开关变化时刷新标签行(成人入口显隐); 开启过滤时退出成人模式
+    document.getElementById('yellowFilterToggle')?.addEventListener('change', function() {
+        if (localStorage.getItem('yellowFilterEnabled') === 'true' && doubanMovieTvCurrentSwitch === 'adult') {
+            doubanMovieTvCurrentSwitch = 'movie';
+            doubanCurrentTag = '热门'; doubanPageStart = 0;
+            document.getElementById('douban-movie-toggle')?.classList.add('bg-pink-600','text-white');
+            renderRecommend(doubanCurrentTag, doubanPageSize, doubanPageStart);
+        }
+        renderDoubanTags();
+    });
 
     // 加载用户标签
     loadUserTags();
@@ -237,20 +251,6 @@ function renderDoubanMovieTvSwitch() {
     // 获取切换按钮元素
     const movieToggle = document.getElementById('douban-movie-toggle');
     const tvToggle = document.getElementById('douban-tv-toggle');
-    const adultToggle = document.getElementById('adult-toggle');
-    if (adultToggle) {
-        const syncAdult = () => adultToggle.classList.toggle('hidden', localStorage.getItem('yellowFilterEnabled') === 'true');
-        syncAdult();
-        document.getElementById('yellowFilterToggle')?.addEventListener('change', syncAdult);
-        adultToggle.addEventListener('click', function() {
-            doubanMovieTvCurrentSwitch = 'adult';
-            adultToggle.classList.add('bg-pink-600','text-white');
-            movieToggle.classList.remove('bg-pink-600','text-white');
-            tvToggle.classList.remove('bg-pink-600','text-white');
-            renderAdultList(1);
-        });
-    }
-
     if (!movieToggle ||!tvToggle) return;
 
     movieToggle.addEventListener('click', function() {
@@ -310,6 +310,7 @@ function renderDoubanTags(tags) {
     const tagContainer = document.getElementById('douban-tags');
     if (!tagContainer) return;
     
+    if (doubanMovieTvCurrentSwitch === 'adult') { renderAdultTags(tagContainer); return; }
     // 确定当前应该使用的标签列表
     const currentTags = doubanMovieTvCurrentSwitch === 'movie' ? movieTags : tvTags;
     
@@ -324,6 +325,23 @@ function renderDoubanTags(tags) {
         showTagManageModal();
     };
     tagContainer.appendChild(manageBtn);
+
+    // 成人入口: 标签行内, 黄色过滤关闭时显示
+    if (localStorage.getItem('yellowFilterEnabled') !== 'true') {
+        const adultBtn = document.createElement('button');
+        adultBtn.className = 'py-1.5 px-3.5 rounded text-sm font-medium transition-all duration-300 bg-[#1a1a1a] text-pink-400 hover:bg-pink-700 hover:text-white border border-pink-900 hover:border-white';
+        adultBtn.textContent = '成人';
+        adultBtn.onclick = function() {
+            doubanMovieTvCurrentSwitch = 'adult';
+            adultCurrentCat = '全部';
+            adultPage = 1;
+            document.getElementById('douban-movie-toggle')?.classList.remove('bg-pink-600','text-white');
+            document.getElementById('douban-tv-toggle')?.classList.remove('bg-pink-600','text-white');
+            renderDoubanTags();
+            renderAdultList(1);
+        };
+        tagContainer.appendChild(adultBtn);
+    }
 
     // 添加所有标签
     currentTags.forEach(tag => {
@@ -362,6 +380,7 @@ function setupDoubanRefreshBtn() {
     if (!btn) return;
     
     btn.onclick = function() {
+        if (doubanMovieTvCurrentSwitch === 'adult') { adultPage++; renderAdultList(adultPage); return; }
         doubanPageStart += doubanPageSize;
         if (doubanPageStart > 9 * doubanPageSize) {
             doubanPageStart = 0;
@@ -771,19 +790,95 @@ function resetTagsToDefault() {
     showToast('已恢复默认标签', 'success');
 }
 
+// 成人地区分类: 跨源合并 (源key, 分类id), 实测均有数据
+const ADULT_REGIONS = {
+    '国产': [['jipin',55],['jipin',89],['danaizi',21],['danaizi',26],['zy155',2],['zy155',10]],
+    '日本': [['jipin',57],['jipin',54],['jipin',62],['zy155',1],['zy155',6]],
+    '欧美': [['jipin',58],['danaizi',45],['zy155',8],['zy155',37]]
+};
+const ADULT_DETAIL_FALLBACK = [[64,'制服诱惑'],[70,'巨乳系列'],[63,'人妻系列'],[85,'熟女少妇'],[60,'自拍偷拍'],[81,'精品探花'],[74,'教师学生'],[93,'百合女同'],[68,'SM重味'],[59,'动漫精品'],[61,'伦理影片'],[66,'AV明星']];
+
+async function loadAdultDetailCats() {
+    if (adultDetailCats) return adultDetailCats;
+    try {
+        const api = API_SITES.jipin;
+        const data = await fetchDoubanData(`${api.api}?ac=list`);
+        const cats = (data.class || []).filter(c => c.type_pid !== 0).map(c => [c.type_id, c.type_name]);
+        adultDetailCats = cats.length ? cats : ADULT_DETAIL_FALLBACK;
+    } catch (e) { adultDetailCats = ADULT_DETAIL_FALLBACK; }
+    return adultDetailCats;
+}
+
+function adultTagBtn(label, active, onclick) {
+    const btn = document.createElement('button');
+    btn.className = 'py-1.5 px-3.5 rounded text-sm font-medium transition-all duration-300 border ' +
+        (active ? 'bg-pink-600 text-white shadow-md border-white'
+                : 'bg-[#1a1a1a] text-gray-300 hover:bg-pink-700 hover:text-white border-[#333] hover:border-white');
+    btn.textContent = label;
+    btn.onclick = onclick;
+    return btn;
+}
+
+async function renderAdultTags(tagContainer) {
+    tagContainer.innerHTML = '';
+    const back = adultTagBtn('← 返回', false, function() {
+        doubanMovieTvCurrentSwitch = 'movie';
+        doubanCurrentTag = '热门'; doubanPageStart = 0;
+        document.getElementById('douban-movie-toggle')?.classList.add('bg-pink-600','text-white');
+        renderDoubanTags();
+        renderRecommend(doubanCurrentTag, doubanPageSize, doubanPageStart);
+    });
+    tagContainer.appendChild(back);
+    ['全部','国产','日本','欧美'].forEach(cat => {
+        tagContainer.appendChild(adultTagBtn(cat, adultCurrentCat === cat, function() {
+            adultCurrentCat = cat; adultPage = 1;
+            renderDoubanTags(); renderAdultList(1);
+        }));
+    });
+    const cats = await loadAdultDetailCats();
+    if (doubanMovieTvCurrentSwitch !== 'adult') return;
+    cats.forEach(([id, name]) => {
+        tagContainer.appendChild(adultTagBtn(name, adultCurrentCat === 't:' + id, function() {
+            adultCurrentCat = 't:' + id; adultPage = 1;
+            renderDoubanTags(); renderAdultList(1);
+        }));
+    });
+}
+
+async function fetchAdultItems(apiKey, typeId, page) {
+    const api = API_SITES[apiKey];
+    if (!api) return [];
+    const url = `${api.api}?ac=videolist&pg=${page}` + (typeId ? `&t=${typeId}` : '');
+    const data = await fetchDoubanData(url);
+    return (data.list || []).map(v => ({title: v.vod_name, cover: v.vod_pic, rate: v.vod_remarks || '', url: '#'}));
+}
+
 async function renderAdultList(page) {
     const container = document.getElementById('douban-results');
     if (!container) return;
     container.innerHTML = '<div class="col-span-full text-center py-8 text-gray-400">加载中...</div>';
-    const apis = Object.values(API_SITES).filter(a => a.adult);
-    for (const api of apis) {
-        try {
-            const data = await fetchDoubanData(`${api.api}?ac=videolist&pg=${page}`);
-            const list = data.list || [];
-            if (!list.length) continue;
-            renderDoubanCards({subjects: list.map(v => ({title: v.vod_name, cover: v.vod_pic, rate: v.vod_remarks || '', url: '#'}))}, container);
-            return;
-        } catch (e) { console.error('adult source fail', api.name, e); }
+    try {
+        let items = [];
+        if (ADULT_REGIONS[adultCurrentCat]) {
+            const groups = await Promise.all(ADULT_REGIONS[adultCurrentCat].map(([k, t]) =>
+                fetchAdultItems(k, t, page).catch(() => [])));
+            // 交错合并各源, 避免单一来源占满
+            for (let i = 0; items.length < 24; i++) {
+                let added = false;
+                for (const g of groups) { if (g[i]) { items.push(g[i]); added = true; } }
+                if (!added) break;
+            }
+            items = items.slice(0, 24);
+        } else if (adultCurrentCat.startsWith('t:')) {
+            items = await fetchAdultItems('jipin', adultCurrentCat.slice(2), page);
+        } else {
+            for (const k of ['jipin','danaizi','zy155']) {
+                try { items = await fetchAdultItems(k, null, page); if (items.length) break; } catch (e) {}
+            }
+        }
+        if (!items.length) throw new Error('empty');
+        renderDoubanCards({subjects: items}, container);
+    } catch (e) {
+        container.innerHTML = '<div class="col-span-full text-center py-8 text-pink-500">暂无数据，请换分类或刷新</div>';
     }
-    container.innerHTML = '<div class="col-span-full text-center py-8 text-pink-500">暂无数据</div>';
 }
