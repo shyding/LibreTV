@@ -1,7 +1,7 @@
 // 全局变量
-let selectedAPIs = JSON.parse(localStorage.getItem('selectedAPIs') || '["bfzy","dyttzy","ruyi","jisu"]'); // 默认选中资源
+let selectedAPIs = JSON.parse(localStorage.getItem('selectedAPIs') || '["huya","jinying","subo","bfzy","dyttzy","ruyi","jisu","guangsu"]'); // 默认选中资源
 selectedAPIs = selectedAPIs.filter(id => id.startsWith('custom_') || (window.API_SITES && API_SITES[id]));
-if (!selectedAPIs.length) selectedAPIs = ["bfzy","dyttzy","ruyi","jisu"];
+if (!selectedAPIs.length) selectedAPIs = ["huya","jinying","subo","bfzy","dyttzy","ruyi","jisu","guangsu"];
 let customAPIs = JSON.parse(localStorage.getItem('customAPIs') || '[]'); // 存储自定义API列表
 
 // 添加当前播放的集数索引
@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', function () {
     // 设置默认API选择（如果是第一次加载）
     if (!localStorage.getItem('hasInitializedDefaults')) {
         // 默认选中资源
-        selectedAPIs = ["bfzy", "dyttzy", "ruyi", "jisu"];
+        selectedAPIs = ["huya","jinying","subo","bfzy","dyttzy","ruyi","jisu","guangsu"];
         localStorage.setItem('selectedAPIs', JSON.stringify(selectedAPIs));
 
         // 默认选中过滤开关

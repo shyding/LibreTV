@@ -69,6 +69,86 @@ const API_SITES = {
         api: 'https://ikunzyapi.com/api.php/provide/vod',
         name: 'iKun资源'
     },
+    huya: {
+        api: 'https://www.huyaapi.com/api.php/provide/vod',
+        name: '虎牙资源'
+    },
+    jinying: {
+        api: 'https://jyzyapi.com/api.php/provide/vod',
+        name: '金鹰资源'
+    },
+    subo: {
+        api: 'https://subocaiji.com/api.php/provide/vod',
+        name: '速播资源'
+    },
+    xinlang: {
+        api: 'https://api.xinlangapi.com/xinlangapi.php/provide/vod',
+        name: '新浪资源'
+    },
+    modu: {
+        api: 'https://caiji.moduapi.cc/api.php/provide/vod',
+        name: '魔都资源2'
+    },
+    guangsu: {
+        api: 'https://api.guangsuapi.com/api.php/provide/vod',
+        name: '光速资源'
+    },
+    uku: {
+        api: 'https://api.ukuapi88.com/api.php/provide/vod',
+        name: 'U酷资源'
+    },
+    hongniu: {
+        api: 'https://www.hongniuzy2.com/api.php/provide/vod',
+        name: '红牛资源'
+    },
+    hhzy: {
+        api: 'https://hhzyapi.com/api.php/provide/vod',
+        name: '豪华资源'
+    },
+    senlin: {
+        api: 'https://slapibf.com/api.php/provide/vod',
+        name: '森林资源'
+    },
+    yzzy: {
+        api: 'https://api.yzzy-api.com/inc/apijson.php',
+        name: '优质资源'
+    },
+    zuid2: {
+        api: 'https://zuidazy.me/api.php/provide/vod',
+        name: '最大点播'
+    },
+    zy360b: {
+        api: 'https://360zyzz.com/api.php/provide/vod',
+        name: '360资源2'
+    },
+    taopian: {
+        api: 'https://taopianapi.com/cjapi/mc10/vod/json.html',
+        name: '淘片资源'
+    },
+    lzcaiji: {
+        api: 'https://cj.lzcaiji.com/api.php/provide/vod',
+        name: '量子资源2'
+    },
+    ffzyapi: {
+        api: 'https://cj.ffzyapi.com/api.php/provide/vod',
+        name: '非凡资源2'
+    },
+    wujin2: {
+        api: 'https://api.wujinapi.com/api.php/provide/vod',
+        name: '无尽资源2'
+    },
+    shayu: {
+        api: 'https://shayuapi.com/api.php/provide/vod',
+        name: '鲨鱼资源'
+    },
+    dadi: {
+        api: 'https://dadiapi.com/api.php/provide/vod/at/json',
+        name: '大地资源'
+    },
+    subo2: {
+        api: 'https://subocj.com/api.php/provide/vod',
+        name: '速播资源2'
+    },
     lzi: {
         api: 'https://cj.lziapi.com/api.php/provide/vod/',
         name: '量子资源站'
